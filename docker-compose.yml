@@ -1,0 +1,49 @@
+# Despliegue: docker stack deploy --resolve-image never -c docker-compose.yml ep3
+services:
+  db:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: ep2pass
+      MYSQL_DATABASE: proyecto_ep2
+    volumes:
+      - datos_mysql:/var/lib/mysql
+    networks:
+      - red_ep2
+    deploy:
+      replicas: 1
+      placement:
+        constraints:
+          - node.role == manager
+      restart_policy:
+        condition: on-failure
+
+  app:
+    image: proyecto-ep2:${IMAGE_TAG:-latest}
+    environment:
+      SPRING_DATASOURCE_URL: "jdbc:mysql://db:3306/proyecto_ep2?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC"
+      SPRING_DATASOURCE_USERNAME: root
+      SPRING_DATASOURCE_PASSWORD: ep2pass
+      AWS_REGION: us-east-1
+      AWS_SQS_QUEUE_URL: ${AWS_SQS_QUEUE_URL:-https://sqs.us-east-1.amazonaws.com/715843514046/cola-productos}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:-}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
+      AWS_SESSION_TOKEN: ${AWS_SESSION_TOKEN:-}
+    ports:
+      - "8081:8081"
+    networks:
+      - red_ep2
+    deploy:
+      replicas: 2
+      restart_policy:
+        condition: any
+        delay: 5s
+      update_config:
+        parallelism: 1
+        delay: 10s
+
+volumes:
+  datos_mysql:
+
+networks:
+  red_ep2:
+    driver: overlay
