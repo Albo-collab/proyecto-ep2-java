@@ -15,11 +15,14 @@ public class ProductoService {
 
     private final ProductoRepository productoRepository;
     private final CategoriaRepository categoriaRepository;
+    private final ColaService colaService;
 
     public ProductoService(ProductoRepository productoRepository,
-                           CategoriaRepository categoriaRepository) {
+                           CategoriaRepository categoriaRepository,
+                           ColaService colaService) {
         this.productoRepository = productoRepository;
         this.categoriaRepository = categoriaRepository;
+        this.colaService = colaService;
     }
 
     public List<Producto> listarTodos() {
@@ -33,7 +36,15 @@ public class ProductoService {
     public Producto guardar(Producto producto) {
         producto.setId(null);
         producto.setCategoria(resolverCategoria(producto.getCategoria()));
-        return productoRepository.save(producto);
+        Producto guardado = productoRepository.save(producto);
+
+        // Productor: avisa a la cola que se creo un producto
+        String nombre = guardado.getNombre() == null ? "" : guardado.getNombre().replace("\"", "'");
+        colaService.enviarMensaje(String.format(
+                "{\"evento\":\"producto_creado\",\"id\":%d,\"nombre\":\"%s\"}",
+                guardado.getId(), nombre));
+
+        return guardado;
     }
 
     public Producto actualizar(Long id, Producto productoActualizado) {
